@@ -10,10 +10,11 @@ function Header() {
   const navigate = useNavigate();
 
   const close = () => setMenuOpen(false);
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
     close();
+    // Leave the protected page first, so the route guard doesn't redirect to /login.
     navigate('/');
+    await logout();
   };
 
   return (

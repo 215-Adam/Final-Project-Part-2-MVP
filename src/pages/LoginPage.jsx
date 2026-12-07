@@ -4,55 +4,75 @@ import { useAuth } from '../contexts/AuthContext';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import FormField from '../components/FormField';
+import { safeRedirect } from '../utils/sanitize';
+import { validateLoginForm } from '../utils/validation';
 
 function LoginPage() {
   const { login, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [values, setValues] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState(/** @type {Record<string, string>} */ ({}));
+  const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  if (user) return <Navigate to="/workouts" replace />;
+  if (user && !submitting) return <Navigate to="/workouts" replace />;
 
-  const handleSubmit = (event) => {
+  const update = (field) => (event) => {
+    setValues((prev) => ({ ...prev, [field]: event.target.value }));
+    setErrors((prev) => ({ ...prev, [field]: '' }));
+  };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setError('');
+    setFormError('');
+    const found = validateLoginForm(values);
+    setErrors(found);
+    if (Object.keys(found).length) return;
+
+    setSubmitting(true);
     try {
-      login(email, password);
-      navigate(location.state?.from || '/workouts', { replace: true });
-    } catch (err) {
-      setError(err.message);
+      await login(values.email, values.password);
+      navigate(safeRedirect(location.state?.from), { replace: true });
+    } catch (error) {
+      setFormError(error.message);
+      setErrors(error.fields || {});
+      setValues((prev) => ({ ...prev, password: '' }));
+      setSubmitting(false);
     }
   };
 
   return (
     <div className="auth">
       <Card title="Log in" className="auth__card">
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit} noValidate aria-busy={submitting}>
           <FormField
             label="Email"
             type="email"
             autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            maxLength={254}
+            value={values.email}
+            onChange={update('email')}
+            error={errors.email}
             required
           />
           <FormField
             label="Password"
             type="password"
             autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            maxLength={128}
+            value={values.password}
+            onChange={update('password')}
+            error={errors.password}
             required
           />
-          {error && (
+          {formError && (
             <p className="form-error" role="alert">
-              {error}
+              {formError}
             </p>
           )}
-          <Button type="submit" className="btn--block">
-            Log in
+          <Button type="submit" className="btn--block" disabled={submitting}>
+            {submitting ? 'Logging in…' : 'Log in'}
           </Button>
         </form>
         <p className="auth__switch">

@@ -1,3 +1,5 @@
+import { safeUrl } from './sanitize';
+
 const ENGLISH = 2;
 
 /** Removes HTML tags from wger descriptions and collapses whitespace. */
@@ -11,8 +13,24 @@ export function stripHtml(html = '') {
 }
 
 /**
+ * @typedef {Object} Exercise
+ * @property {number} id
+ * @property {string} name
+ * @property {string} description Plain text (HTML stripped).
+ * @property {string} category
+ * @property {number | null} categoryId
+ * @property {string[]} muscles
+ * @property {string[]} secondaryMuscles
+ * @property {number[]} muscleIds
+ * @property {string[]} equipment
+ * @property {{ id: number, url: string, isMain: boolean }[]} images
+ * @property {string | null} imageUrl
+ */
+
+/**
  * Turns a raw /exerciseinfo/ record into the flat shape the app uses.
  * Returns null when the exercise has no English translation.
+ * @returns {Exercise | null}
  */
 export function normalizeExercise(raw) {
   if (!raw) return null;
@@ -20,11 +38,10 @@ export function normalizeExercise(raw) {
   const english = translations.find((t) => t.language === ENGLISH);
   if (!english || !english.name) return null;
 
-  const images = (raw.images || []).map((img) => ({
-    id: img.id,
-    url: img.image,
-    isMain: img.is_main,
-  }));
+  // Only keep http(s) image URLs from the external API.
+  const images = (raw.images || [])
+    .map((img) => ({ id: img.id, url: safeUrl(img.image), isMain: Boolean(img.is_main) }))
+    .filter((img) => img.url);
   const main = images.find((img) => img.isMain) || images[0];
 
   return {

@@ -1,21 +1,45 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
 import { useWorkouts } from '../contexts/WorkoutContext';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import DraftWorkout from '../components/DraftWorkout';
 import FormField from '../components/FormField';
 import PageHeader from '../components/PageHeader';
-import { EmptyState } from '../components/StatusMessage';
+import { EmptyState, ErrorMessage, LoadingSpinner } from '../components/StatusMessage';
+import { fetchMembers } from '../services/authApi';
 import { formatDate } from '../utils/storage';
 
 function CoachDashboardPage() {
-  const { members } = useAuth();
   const { allWorkouts, assignPlan } = useWorkouts();
+  // Members come from the protected API (the server checks the coach role).
+  const [members, setMembers] = useState(/** @type {{ name: string, email: string }[]} */ ([]));
+  const [membersStatus, setMembersStatus] = useState('loading');
+  const [membersError, setMembersError] = useState('');
   const [planName, setPlanName] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
   const [message, setMessage] = useState('');
+
+  const loadMembers = useCallback(() => {
+    let cancelled = false;
+    setMembersStatus('loading');
+    fetchMembers()
+      .then((list) => {
+        if (cancelled) return;
+        setMembers(list);
+        setMembersStatus('success');
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setMembersError(error.message);
+        setMembersStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => loadMembers(), [loadMembers]);
 
   const handleAssign = (event) => {
     event.preventDefault();
@@ -45,6 +69,7 @@ function CoachDashboardPage() {
               <FormField
                 label="Plan name"
                 placeholder="e.g. Week 1 — Full Body"
+                maxLength={60}
                 value={planName}
                 onChange={(e) => setPlanName(e.target.value)}
               />
@@ -82,11 +107,13 @@ function CoachDashboardPage() {
 
         <div className="two-col__main">
           <h2 className="section__title">Your members</h2>
-          {members.length === 0 ? (
+          {membersStatus === 'loading' && <LoadingSpinner label="Loading members…" />}
+          {membersStatus === 'error' && <ErrorMessage message={membersError} onRetry={loadMembers} />}
+          {membersStatus === 'success' && members.length === 0 ? (
             <EmptyState title="No members yet">
               <p>Members appear here once they register.</p>
             </EmptyState>
-          ) : (
+          ) : membersStatus === 'success' ? (
             <div className="stack">
               {members.map((member) => {
                 const plans = allWorkouts.filter((w) => w.ownerEmail === member.email);
@@ -117,7 +144,7 @@ function CoachDashboardPage() {
                 );
               })}
             </div>
-          )}
+          ) : null}
         </div>
       </div>
     </div>
