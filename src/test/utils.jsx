@@ -1,19 +1,40 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
 import App from '../App';
 import AppProviders from '../contexts/AppProviders';
+import * as authApi from '../services/authApi';
 
-/** Signs a demo user in by writing the session the AuthProvider reads on mount. */
-export function signInAs(role = 'member') {
-  const user =
-    role === 'coach'
-      ? { name: 'Carlos Coach', email: 'coach@gymlog.test', role: 'coach' }
-      : { name: 'Maya Member', email: 'member@gymlog.test', role: 'member' };
-  window.localStorage.setItem('gymlog.session', JSON.stringify(user));
-  return user;
+export const MEMBER = { name: 'Maya Member', email: 'member@gymlog.test', role: 'member' };
+export const COACH = { name: 'Carlos Coach', email: 'coach@gymlog.test', role: 'coach' };
+
+const HOUR = 60 * 60 * 1000;
+export const sessionFor = (user, expiresAt = Date.now() + 2 * HOUR) => ({ user, expiresAt });
+
+/**
+ * Mocks the auth API. `user` is who the server says is logged in when the app
+ * loads (null for a guest). Returns the spies so tests can assert on calls.
+ */
+export function mockAuth(user = null, { members = [MEMBER] } = {}) {
+  return {
+    fetchSession: vi.spyOn(authApi, 'fetchSession').mockResolvedValue(user ? sessionFor(user) : null),
+    login: vi.spyOn(authApi, 'login').mockImplementation(async (email, password) => {
+      if (email === COACH.email && password === 'coach123') return sessionFor(COACH);
+      if (email === MEMBER.email && password === 'member123') return sessionFor(MEMBER);
+      throw new authApi.ApiError('Invalid email or password', 401);
+    }),
+    register: vi
+      .spyOn(authApi, 'register')
+      .mockImplementation(async ({ name, email, role }) => sessionFor({ name, email, role })),
+    logout: vi.spyOn(authApi, 'logout').mockResolvedValue(undefined),
+    fetchMembers: vi.spyOn(authApi, 'fetchMembers').mockResolvedValue(members),
+  };
 }
 
-/** Renders the whole app (providers + routes) at a given URL. */
+/**
+ * Renders the whole app (providers + routes) at a given URL.
+ * @param {string | { pathname: string, state?: unknown }} [route]
+ */
 export function renderApp(route = '/') {
   return render(
     <MemoryRouter initialEntries={[route]}>
@@ -86,3 +107,15 @@ export const sampleMuscles = [
   { id: 4, name: 'Chest' },
   { id: 10, name: 'Quads' },
 ];
+
+/** Builds a fetch Response-like object. */
+export function jsonResponse(data, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => {
+      if (data instanceof Error) throw data;
+      return data;
+    },
+  };
+}

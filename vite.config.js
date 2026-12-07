@@ -41,6 +41,8 @@ export default defineConfig(({ mode }) => {
         reporter: ['text', 'html', 'json-summary'],
         include: ['src/**/*.{js,jsx}', 'api/**/*.js'],
         exclude: ['src/main.jsx', 'src/test/**', '**/*.test.{js,jsx}'],
+        // CI fails if coverage drops below these floors.
+        thresholds: { statements: 85, branches: 75, functions: 85, lines: 85 },
       },
     },
   }

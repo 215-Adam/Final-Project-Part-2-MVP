@@ -1,8 +1,8 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { AuthProvider } from './AuthContext';
+import { AuthProvider, useAuth } from './AuthContext';
 import { initialWorkoutState, useWorkouts, workoutReducer, WorkoutProvider } from './WorkoutContext';
-import { sampleExercises, signInAs } from '../test/utils';
+import { COACH, MEMBER, mockAuth, sampleExercises } from '../test/utils';
 
 const [bench, squat] = sampleExercises;
 
@@ -44,9 +44,16 @@ describe('WorkoutContext', () => {
     </AuthProvider>
   );
 
-  it('builds a draft, saves it as a workout, and logs a session', () => {
-    signInAs('member');
-    const { result } = renderHook(() => useWorkouts(), { wrapper });
+  /** Renders the hook with a logged-in user restored from the (mocked) server session. */
+  async function renderAs(user) {
+    mockAuth(user);
+    const hook = renderHook(() => ({ workouts: useWorkouts(), auth: useAuth() }), { wrapper });
+    await waitFor(() => expect(hook.result.current.auth.user).toEqual(user));
+    return { result: { get current() { return hook.result.current.workouts; } } };
+  }
+
+  it('builds a draft, saves it as a workout, and logs a session', async () => {
+    const { result } = await renderAs(MEMBER);
 
     act(() => result.current.addExercise(bench));
     act(() => result.current.addExercise(squat));
@@ -68,9 +75,8 @@ describe('WorkoutContext', () => {
     expect(result.current.getWorkoutById(saved.id).logs).toHaveLength(1);
   });
 
-  it('lets a coach assign their draft as a plan to a member', () => {
-    signInAs('coach');
-    const { result } = renderHook(() => useWorkouts(), { wrapper });
+  it('lets a coach assign their draft as a plan to a member', async () => {
+    const { result } = await renderAs(COACH);
 
     act(() => result.current.addExercise(squat));
     act(() => {
@@ -83,5 +89,62 @@ describe('WorkoutContext', () => {
       ownerEmail: 'member@gymlog.test',
       assignedBy: 'Carlos Coach',
     });
+  });
+});
+
+describe('WorkoutContext edge cases', () => {
+  const wrapper = ({ children }) => (
+    <AuthProvider>
+      <WorkoutProvider>{children}</WorkoutProvider>
+    </AuthProvider>
+  );
+
+  it('does nothing for guests and refuses to save an empty draft', async () => {
+    mockAuth(null);
+    const { result } = renderHook(() => ({ w: useWorkouts(), a: useAuth() }), { wrapper });
+    await waitFor(() => expect(result.current.a.status).toBe('ready'));
+    act(() => result.current.w.addExercise(bench));
+    expect(result.current.w.draft).toEqual([]);
+    expect(result.current.w.saveDraft('x')).toBeNull();
+  });
+
+  it('sanitizes workout names before storing them', async () => {
+    mockAuth(MEMBER);
+    const { result } = renderHook(() => ({ w: useWorkouts(), a: useAuth() }), { wrapper });
+    await waitFor(() => expect(result.current.a.user).toEqual(MEMBER));
+    act(() => result.current.w.addExercise(bench));
+    act(() => {
+      result.current.w.saveDraft('  <img src=x onerror=alert(1)>Push   Day ');
+    });
+    expect(result.current.w.workouts[0].name).toBe('img src=x onerror=alert(1)Push Day');
+  });
+
+  it('falls back to "Untitled workout" and keeps workouts per user', async () => {
+    mockAuth(MEMBER);
+    const { result } = renderHook(() => ({ w: useWorkouts(), a: useAuth() }), { wrapper });
+    await waitFor(() => expect(result.current.a.user).toEqual(MEMBER));
+    act(() => result.current.w.addExercise(bench));
+    act(() => {
+      result.current.w.saveDraft('   ');
+    });
+    expect(result.current.w.workouts[0].name).toBe('Untitled workout');
+    expect(JSON.parse(window.localStorage.getItem('gymlog.workouts')).workouts[0].ownerEmail).toBe(MEMBER.email);
+  });
+
+  it('deletes a workout', async () => {
+    mockAuth(MEMBER);
+    const { result } = renderHook(() => ({ w: useWorkouts(), a: useAuth() }), { wrapper });
+    await waitFor(() => expect(result.current.a.user).toEqual(MEMBER));
+    act(() => result.current.w.addExercise(bench));
+    let saved;
+    act(() => {
+      saved = result.current.w.saveDraft('Temp');
+    });
+    act(() => result.current.w.deleteWorkout(saved.id));
+    expect(result.current.w.workouts).toEqual([]);
+  });
+
+  it('returns the same state for unknown actions', () => {
+    expect(workoutReducer(initialWorkoutState, { type: 'NOPE' })).toBe(initialWorkoutState);
   });
 });
