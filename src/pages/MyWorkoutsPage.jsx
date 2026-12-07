@@ -32,6 +32,7 @@ function MyWorkoutsPage() {
               <FormField
                 label="Workout name"
                 placeholder="e.g. Push Day"
+                maxLength={60}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />

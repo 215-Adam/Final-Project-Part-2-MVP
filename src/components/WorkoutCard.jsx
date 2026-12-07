@@ -1,6 +1,13 @@
 import { Link } from 'react-router-dom';
 import { formatDate } from '../utils/storage';
 
+/**
+ * @typedef {Object} WorkoutCardProps
+ * @property {import('../contexts/WorkoutContext').Workout} workout
+ * @property {(id: string) => void} [onDelete] Shows a Delete button when given.
+ */
+
+/** @param {WorkoutCardProps} props */
 function WorkoutCard({ workout, onDelete }) {
   const lastLog = workout.logs[workout.logs.length - 1];
   return (

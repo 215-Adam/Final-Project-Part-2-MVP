@@ -3,8 +3,15 @@ import { useWorkouts } from '../contexts/WorkoutContext';
 import Card from './Card';
 
 /**
+ * @typedef {Object} DraftWorkoutProps
+ * @property {string} [title] Card title. Default 'Current workout'.
+ * @property {import('react').ReactNode} [children] Save/assign form shown under the list.
+ */
+
+/**
  * Shows the workout currently being built (from WorkoutContext).
- * The parent decides what happens on save through the `footer` render prop/children.
+ * The parent decides what happens on save by passing a form as children.
+ * @param {DraftWorkoutProps} props
  */
 function DraftWorkout({ title = 'Current workout', children }) {
   const { draft, removeExercise } = useWorkouts();

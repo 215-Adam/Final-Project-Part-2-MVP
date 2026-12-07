@@ -1,6 +1,12 @@
 import { Link } from 'react-router-dom';
 import AddToWorkoutButton from './AddToWorkoutButton';
 
+/**
+ * @typedef {Object} ExerciseCardProps
+ * @property {import('../utils/exercise').Exercise} exercise
+ */
+
+/** Card in the Exercise Library grid. @param {ExerciseCardProps} props */
 function ExerciseCard({ exercise }) {
   const muscles = exercise.muscles.length ? exercise.muscles.join(', ') : 'General';
   return (

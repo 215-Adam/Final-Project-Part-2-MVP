@@ -1,3 +1,4 @@
+/** @param {{ label?: string }} props */
 export function LoadingSpinner({ label = 'Loading…' }) {
   return (
     <div className="status" role="status" aria-live="polite">
@@ -7,6 +8,7 @@ export function LoadingSpinner({ label = 'Loading…' }) {
   );
 }
 
+/** @param {{ message: string, onRetry?: () => void }} props */
 export function ErrorMessage({ message, onRetry }) {
   return (
     <div className="status status--error" role="alert">
@@ -20,6 +22,7 @@ export function ErrorMessage({ message, onRetry }) {
   );
 }
 
+/** @param {{ title: string, children?: import('react').ReactNode }} props */
 export function EmptyState({ title, children }) {
   return (
     <div className="empty">

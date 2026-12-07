@@ -1,4 +1,21 @@
-/** Search box + category buttons + muscle select for the Exercise Library. */
+/**
+ * @typedef {{ id: number, name: string }} Option
+ * @typedef {Object} FilterBarProps
+ * @property {string} search
+ * @property {(value: string) => void} onSearchChange
+ * @property {Option[]} categories
+ * @property {number | null} categoryId Selected category, null for all.
+ * @property {(id: number | null) => void} onCategoryChange
+ * @property {Option[]} muscles
+ * @property {number | null} muscleId Selected muscle, null for all.
+ * @property {(id: number | null) => void} onMuscleChange
+ */
+
+/**
+ * Search box + category buttons + muscle select for the Exercise Library.
+ * Fully controlled: the page owns the state and passes callbacks down.
+ * @param {FilterBarProps} props
+ */
 function FilterBar({
   search,
   onSearchChange,

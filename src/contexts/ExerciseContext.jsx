@@ -9,6 +9,7 @@ const ExerciseContext = createContext(null);
  * Caches the wger exercise list, categories and muscles after the first fetch
  * so switching pages does not hit the API again. More exercises are fetched
  * in batches on demand (the full list is ~7 MB, too slow to load at once).
+ * @param {{ children: import('react').ReactNode }} props
  */
 export function ExerciseProvider({ children }) {
   const [exercises, setExercises] = useState([]);

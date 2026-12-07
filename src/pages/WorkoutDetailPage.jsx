@@ -5,6 +5,7 @@ import { useWorkouts } from '../contexts/WorkoutContext';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import { EmptyState } from '../components/StatusMessage';
+import { clampNumber } from '../utils/sanitize';
 import { formatDate } from '../utils/storage';
 
 const blankEntry = () => ({ sets: '', reps: '', weight: '' });
@@ -58,9 +59,10 @@ function WorkoutDetailPage() {
         return {
           exerciseId: ex.exerciseId,
           name: ex.name,
-          sets: Number(v.sets),
-          reps: Number(v.reps),
-          weight: Number(v.weight) || 0,
+          // Clamp to realistic ranges so typos (or tampered inputs) can't store absurd values.
+          sets: Math.round(clampNumber(v.sets, { max: 50 })),
+          reps: Math.round(clampNumber(v.reps, { max: 500 })),
+          weight: clampNumber(v.weight, { max: 1000 }),
         };
       })
       .filter((e) => e.sets > 0 && e.reps > 0);

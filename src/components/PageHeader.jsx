@@ -1,3 +1,11 @@
+/**
+ * @typedef {Object} PageHeaderProps
+ * @property {string} title Page heading (h1).
+ * @property {string} [subtitle]
+ * @property {import('react').ReactNode} [children] Optional actions on the right.
+ */
+
+/** @param {PageHeaderProps} props */
 function PageHeader({ title, subtitle, children }) {
   return (
     <div className="page-header">

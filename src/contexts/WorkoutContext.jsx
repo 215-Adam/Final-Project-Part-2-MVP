@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
+import { sanitizeText } from '../utils/sanitize';
 import { createId, loadState, saveState } from '../utils/storage';
 import { useAuth } from './AuthContext';
 
@@ -50,6 +51,19 @@ export function workoutReducer(state, action) {
   }
 }
 
+/**
+ * @typedef {{ exerciseId: number, name: string, category: string }} WorkoutExercise
+ * @typedef {{ exerciseId: number, name: string, sets: number, reps: number, weight: number }} LogEntry
+ * @typedef {{ id: string, date: string, entries: LogEntry[] }} Session
+ * @typedef {{
+ *   id: string, name: string, ownerEmail: string, assignedBy: string | null,
+ *   createdAt: string, exercises: WorkoutExercise[], logs: Session[]
+ * }} Workout
+ */
+
+/**
+ * @param {{ children: import('react').ReactNode, initialState?: typeof initialWorkoutState }} props
+ */
 export function WorkoutProvider({ children, initialState }) {
   const { user } = useAuth();
   const [state, dispatch] = useReducer(
@@ -68,7 +82,8 @@ export function WorkoutProvider({ children, initialState }) {
 
     const buildWorkout = ({ name, exercises, ownerEmail, assignedBy = null }) => ({
       id: createId('w'),
-      name: name.trim() || 'Untitled workout',
+      // Stored names are plain, bounded text (see utils/sanitize.js).
+      name: sanitizeText(name, 60) || 'Untitled workout',
       ownerEmail,
       assignedBy,
       createdAt: new Date().toISOString(),
